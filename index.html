@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Светящиеся лилии</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#040203;color:#bebebe;font:12px Consolas,Menlo,monospace}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;height:var(--tg-viewport-stable-height,100dvh);touch-action:none}
+#hud{position:fixed;left:16px;bottom:calc(14px + env(safe-area-inset-bottom));white-space:pre;line-height:1.6;text-shadow:1px 1px #040203;pointer-events:none}
+#again{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));padding:10px 16px;border:1px solid #ff69aa88;border-radius:22px;background:#1a0810cc;color:#ffe4f2;font:14px system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="hud">diamondart.dev
+<span id="stat">загрузка…</span></div>
+<button id="again">Повторить</button>
+<script src="app.js"></script>
+</body>
+</html>
