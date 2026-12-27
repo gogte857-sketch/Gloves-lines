@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#09040b">
+<title>Светящиеся лилии</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--pink:#ff8bc8}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08040b;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{background:radial-gradient(ellipse at 50% 58%,#32102c 0,#130918 48%,#07040a 100%)}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:clamp(18px,5vh,42px) 20px max(22px,env(safe-area-inset-bottom));pointer-events:none}
+h1{font-size:clamp(23px,6vw,34px);font-weight:500;letter-spacing:.08em;text-align:center;margin:0;text-shadow:0 0 22px #ff71c5}
+.sub{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#e9b5d5a8;margin-top:8px;text-align:center}
+.controls{pointer-events:auto;display:flex;gap:10px;width:min(440px,100%)}
+button{border:1px solid #ff9bd66b;border-radius:999px;background:#35142fbb;color:#fff;padding:14px 18px;font:inherit;backdrop-filter:blur(12px);box-shadow:0 0 24px #ff57b52b;flex:1}
+button.primary{background:linear-gradient(120deg,#a52d79,#6f286f);border-color:#ffb5df}
+button:active{transform:scale(.98)}
+.hint{font-size:11px;color:#e9c9df9c;text-align:center;margin-top:12px;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="ui">
+ <div><h1>Светящиеся лилии</h1><div class="sub">букет, который расцветает</div></div>
+ <div style="width:min(440px,100%);pointer-events:auto">
+  <div class="controls"><button id="replay">↻ Сначала</button><button class="primary" id="bloom">Раскрыть букет</button></div>
+  <div class="hint">Нажми, чтобы снова увидеть раскрытие цветов</div>
+ </div>
+</div>
+<script>
+(()=> {
+ const tg=window.Telegram?.WebApp; try{tg?.ready();tg?.expand();tg?.setHeaderColor?.("#09040b");tg?.setBackgroundColor?.("#09040b")}catch(e){}
+ const c=document.getElementById('stage'),ctx=c.getContext('2d');
+ let w,h,dpr,started=performance.now(),paused=false;
+ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+ const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+ function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;c.style.width=w+'px';c.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+ addEventListener('resize',resize);resize();
+ const flowers=[
+  {x:.49,y:.49,s:.95,rot:-.12,delay:.1},
+  {x:.29,y:.61,s:.76,rot:-.48,delay:.65},
+  {x:.72,y:.62,s:.73,rot:.38,delay:1.05},
+  {x:.66,y:.37,s:.52,rot:.42,delay:1.65,bud:true}
+ ];
+ const sparks=Array.from({length:95},(_,i)=>({x:Math.random(),y:Math.random(),r:Math.random()*1.8+.35,p:Math.random()*6.28,s:Math.random()*.7+.25}));
+ function glow(color,blur){ctx.shadowColor=color;ctx.shadowBlur=blur}
+ function line(points,width,color,blur=0){ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';if(blur)glow(color,blur);ctx.stroke();ctx.shadowBlur=0}
+ function petal(cx,cy,angle,len,width,open,phase){
+   ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+   const spread=(.12+open*.9), L=len*(.35+open*.65), W=width*(.28+open*.72);
+   ctx.beginPath();ctx.moveTo(0,0);
+   ctx.bezierCurveTo(-W*.18,-L*.28,-W*.92,-L*.62,-W*.10,-L);
+   ctx.bezierCurveTo(W*.42,-L*1.04,W*1.02,-L*.57,W*.12,-L*.13);
+   ctx.quadraticCurveTo(W*.04,-L*.03,0,0);
+   const g=ctx.createLinearGradient(-W*.4,-L, W*.5,0);
+   g.addColorStop(0,'#ffb6df');g.addColorStop(.38,'#f65eaa');g.addColorStop(.78,'#b52c78');g.addColorStop(1,'#52143f');
+   ctx.fillStyle=g;glow('#ff58b9',18*open+4);ctx.fill();
+   ctx.lineWidth=1.1;ctx.strokeStyle='rgba(255,218,241,.78)';ctx.stroke();ctx.shadowBlur=0;
+   ctx.beginPath();ctx.moveTo(0,-L*.05);ctx.quadraticCurveTo(Math.sin(phase)*W*.08,-L*.52,0,-L*.91);
+   ctx.strokeStyle='rgba(255,229,245,.75)';ctx.lineWidth=1.1;ctx.stroke();
+   for(let j=0;j<4;j++){ctx.beginPath();ctx.moveTo(0,-L*(.25+j*.13));ctx.quadraticCurveTo((j%2?1:-1)*W*.18,-L*(.43+j*.1),(j%2?1:-1)*W*.32,-L*(.56+j*.1));ctx.strokeStyle='rgba(255,214,238,.32)';ctx.lineWidth=.65;ctx.stroke()}
+   ctx.restore();
+ }
+ function drawFlower(f,t){
+   const bloom=ease((t-f.delay)/2.3), cx=f.x*w,cy=f.y*h,scale=Math.min(w,h)*.22*f.s;
+   ctx.save();ctx.translate(cx,cy);ctx.rotate(f.rot);
+   if(f.bud){
+    ctx.save();ctx.scale(.58+.42*bloom,1);ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-scale*.3,-scale*.3,-scale*.2,-scale*1.1,0,-scale*1.35);ctx.bezierCurveTo(scale*.24,-scale*1.1,scale*.32,-scale*.3,0,0);ctx.fillStyle='#d9579b';glow('#ff66b9',22);ctx.fill();ctx.strokeStyle='#ffc0e4';ctx.stroke();ctx.restore();
+   } else {
+    for(let i=0;i<6;i++)petal(0,0,i*Math.PI/3,scale*(.95+(i%2)*.08),scale*.39,bloom,(i+1)*1.7);
+    const core=scale*.12;ctx.beginPath();ctx.arc(0,0,core,0,Math.PI*2);ctx.fillStyle='#ffd2a2';glow('#ffb1d5',18);ctx.fill();ctx.shadowBlur=0;
+    for(let i=0;i<7;i++){let a=i*6.28/7;let x=Math.cos(a)*scale*.2,y=Math.sin(a)*scale*.2-scale*.05;line([[0,0],[x,y]],2,'#ffe5cf',8);ctx.beginPath();ctx.arc(x,y,scale*.035,0,7);ctx.fillStyle='#f7a65d';glow('#ffbd75',10);ctx.fill();ctx.shadowBlur=0}
+   }
+   ctx.restore();
+ }
+ function draw(t){
+   ctx.clearRect(0,0,w,h);
+   const bg=ctx.createRadialGradient(w*.5,h*.55,4,w*.5,h*.55,Math.max(w,h)*.75);bg.addColorStop(0,'rgba(125,29,92,.18)');bg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+   // stems and leaves
+   const baseY=h*.82;
+   const stems=[{x:.49,y:.49},{x:.29,y:.61},{x:.72,y:.62},{x:.66,y:.37}];
+   stems.forEach((p,i)=>{const x=p.x*w,y=p.y*h;line([[w*.51,baseY],[w*.5+(x-w*.5)*.35,h*.73],[x,y]],Math.max(2,w*.006),'#9ccf83',12);});
+   for(let i=0;i<5;i++){let x=w*(.36+i*.065),y=h*(.73+(i%2)*.055);ctx.save();ctx.translate(x,y);ctx.rotate((i-2)*.48);ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(w*.07,-h*.045,w*.14,-h*.12);ctx.quadraticCurveTo(w*.08,-h*.09,0,0);ctx.fillStyle='#497d55';glow('#9be88e',10);ctx.fill();ctx.strokeStyle='#b9e8a4';ctx.stroke();ctx.restore()}
+   // soft smoke wisps
+   for(let i=0;i<8;i++){const x=w*(.12+i*.11)+Math.sin(t*.35+i)*w*.025;const y=h*(.72-(t*.035+i*.13)% .7);ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x-w*.08,y-h*.09,x+w*.1,y-h*.14,x+Math.sin(t+i)*w*.04,y-h*.23);ctx.strokeStyle=`rgba(244,145,204,${.035+.025*Math.sin(t+i)})`;ctx.lineWidth=10+i;glow('#d65aa7',18);ctx.stroke();ctx.shadowBlur=0}
+   flowers.forEach(f=>drawFlower(f,t));
+   sparks.forEach(s=>{const tw=.25+.75*(.5+.5*Math.sin(t*2*s.s+s.p));const x=((s.x+Math.sin(t*.13+s.p)*.025)%1)*w,y=((s.y-t*.012*s.s+1)%1)*h;ctx.beginPath();ctx.arc(x,y,s.r*tw,0,Math.PI*2);ctx.fillStyle=`rgba(255,210,239,${tw*.8})`;glow('#ff82d0',8);ctx.fill();ctx.shadowBlur=0});
+   // floor glow
+   const g=ctx.createRadialGradient(w*.52,h*.82,2,w*.52,h*.82,w*.42);g.addColorStop(0,'rgba(255,105,192,.15)');g.addColorStop(1,'rgba(255,105,192,0)');ctx.fillStyle=g;ctx.fillRect(0,h*.6,w,h*.4);
+ }
+ function loop(now){if(!paused){const t=(now-started)/1000;draw(t)}requestAnimationFrame(loop)}
+ requestAnimationFrame(loop);
+ function replay(){started=performance.now();paused=false}
+ document.getElementById('replay').addEventListener('click',replay);
+ document.getElementById('bloom').addEventListener('click',replay);
+})();
+</script>
+</body></html>
